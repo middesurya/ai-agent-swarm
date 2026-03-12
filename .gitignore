@@ -1,0 +1,10 @@
+output/
+!output/.gitkeep
+.env
+__pycache__/
+*.pyc
+.venv/
+dist/
+*.egg-info/
+.streamlit/
+.claude/
