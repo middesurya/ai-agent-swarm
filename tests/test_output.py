@@ -1,7 +1,6 @@
 """Tests for OutputManager."""
 
 import json
-from pathlib import Path
 
 import pytest
 

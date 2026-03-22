@@ -62,6 +62,16 @@ class NewsletterDraft(BaseModel):
     body_plain: str = Field(description="Newsletter body in plain text")
 
 
+class EvaluationResult(BaseModel):
+    """Output from the evaluator agent."""
+
+    overall_score: int = Field(ge=1, le=10, description="Overall quality score")
+    strengths: list[str] = Field(description="Strengths of the generated content")
+    weaknesses: list[str] = Field(description="Weaknesses or areas for improvement")
+    suggestions: list[str] = Field(description="Specific improvement suggestions")
+    lesson_learned: str = Field(description="Key lesson to carry forward")
+
+
 class StageResult(BaseModel):
     """Result from a single pipeline stage."""
 
@@ -70,6 +80,7 @@ class StageResult(BaseModel):
     duration_ms: int = 0
     success: bool = True
     error: str | None = None
+    retries: int = 0
 
 
 class PipelineResult(BaseModel):
@@ -83,7 +94,9 @@ class PipelineResult(BaseModel):
     seo: SEOContent | None = None
     social: SocialMediaPosts | None = None
     newsletter: NewsletterDraft | None = None
+    evaluation: EvaluationResult | None = None
     stage_results: list[StageResult] = Field(default_factory=list)
     total_cost_usd: float = 0.0
     total_duration_ms: int = 0
     content_type: str = "all"
+    from_cache: list[str] = Field(default_factory=list)

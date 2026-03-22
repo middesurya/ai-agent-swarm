@@ -27,6 +27,9 @@ SEO principles:
 - Meta description should be actionable and include primary keyword
 - Use natural keyword placement, avoid stuffing
 
+Use the keyword_volume_lookup tool to check estimated search volumes for your
+candidate keywords. This helps prioritize which keywords to target.
+
 Return the optimized content as structured JSON matching the provided schema.
 """
 
@@ -35,7 +38,7 @@ def create_seo_options(config: SwarmConfig) -> ClaudeAgentOptions:
     """Create ClaudeAgentOptions for the SEO optimizer agent."""
     return ClaudeAgentOptions(
         system_prompt=SYSTEM_PROMPT,
-        allowed_tools=["WebSearch"],
+        allowed_tools=["WebSearch", "keyword_volume_lookup"],
         model=config.get_agent_model("seo"),
         max_turns=config.max_turns,
         permission_mode=config.permission_mode,
