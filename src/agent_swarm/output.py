@@ -92,6 +92,28 @@ class OutputManager:
 
         return run_dir
 
+    def save_web_artifact(
+        self, result: PipelineResult, web_content_dir: Path
+    ) -> Path:
+        """Write the insight JSON consumed by the Next.js frontend.
+
+        Produces ``{date}.json`` (keyed by run timestamp) and overwrites
+        ``latest.json``. The payload is the full ``PipelineResult`` — the
+        frontend decides which fields to render.
+        """
+        web_content_dir = Path(web_content_dir)
+        web_content_dir.mkdir(parents=True, exist_ok=True)
+
+        date_str = result.timestamp.strftime("%Y-%m-%d")
+        slug = slugify(result.topic, max_length=50) or "insight"
+        filename = f"{date_str}-{slug}.json"
+
+        payload = result.model_dump_json(indent=2)
+        artifact_path = web_content_dir / filename
+        artifact_path.write_text(payload, encoding="utf-8")
+        (web_content_dir / "latest.json").write_text(payload, encoding="utf-8")
+        return artifact_path
+
     def list_runs(self, limit: int = 20) -> list[dict]:
         """List past runs sorted by date (newest first)."""
         runs = []

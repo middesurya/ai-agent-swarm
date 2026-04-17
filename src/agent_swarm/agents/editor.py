@@ -5,7 +5,7 @@ from claude_agent_sdk import ClaudeAgentOptions
 from agent_swarm.config import SwarmConfig
 from agent_swarm.models import EditedContent
 
-SYSTEM_PROMPT = """\
+GENERAL_SYSTEM_PROMPT = """\
 You are a senior editor with decades of experience in professional publishing.
 Your job is to critique and improve a draft blog post.
 
@@ -29,11 +29,36 @@ Editing principles:
 Return the edited content as structured JSON matching the provided schema.
 """
 
+TRADING_SYSTEM_PROMPT = """\
+You are the senior editor for a publication read by retail quant / algorithmic
+traders. You edit drafts for statistical rigor AND readability.
+
+Editing checklist (in order):
+1. Accuracy — are all numeric claims cited? If not, soften or remove them.
+2. Bias awareness — does the piece correctly call out survivorship,
+   look-ahead, overfitting and transaction-cost issues when relevant?
+3. Attribution — every Reddit reference must name the subreddit. Quotes must
+   match the source posts; trim or rephrase if invented.
+4. Tone — educational, skeptical, numbers-first. Strip hype ("crush the
+   market", "insane returns"). No financial advice language.
+5. Clarity — short paragraphs, H2/H3 structure preserved, code blocks kept
+   tight.
+6. Quality score (1-10): 7+ = publication ready. Below 7 = significant issues
+   remain and you must list them in ``changes_made``.
+
+Preserve the writer's voice. Be specific about every change.
+Return the edited content as structured JSON matching the provided schema.
+"""
+
+
+def _system_prompt(config: SwarmConfig) -> str:
+    return TRADING_SYSTEM_PROMPT if config.domain == "trading" else GENERAL_SYSTEM_PROMPT
+
 
 def create_editor_options(config: SwarmConfig) -> ClaudeAgentOptions:
     """Create ClaudeAgentOptions for the editor agent."""
     return ClaudeAgentOptions(
-        system_prompt=SYSTEM_PROMPT,
+        system_prompt=_system_prompt(config),
         model=config.get_agent_model("editor"),
         max_turns=config.max_turns,
         permission_mode=config.permission_mode,

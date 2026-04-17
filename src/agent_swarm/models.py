@@ -2,9 +2,51 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel, Field
+
+
+class RedditPost(BaseModel):
+    """A single Reddit post scraped from the public listing API."""
+
+    id: str = Field(description="Reddit post id")
+    subreddit: str = Field(description="Subreddit name without the r/ prefix")
+    title: str = Field(description="Post title")
+    url: str = Field(description="External URL the post links to")
+    permalink: str = Field(description="Permalink to the Reddit thread")
+    score: int = Field(description="Net upvote score")
+    num_comments: int = Field(description="Comment count")
+    selftext: str = Field(default="", description="Body text for self-posts")
+    created_utc: float = Field(description="Unix timestamp when the post was created")
+
+
+class RedditPainPoint(BaseModel):
+    """A pain point synthesized from one or more Reddit posts."""
+
+    theme: str = Field(description="Short name for the pain point (3-7 words)")
+    summary: str = Field(description="One-paragraph description of the frustration")
+    severity: int = Field(ge=1, le=10, description="How painful this is for traders (1-10)")
+    frequency: int = Field(ge=1, le=10, description="How often this comes up in the posts (1-10)")
+    evidence_posts: list[RedditPost] = Field(
+        description="Posts that support this pain point"
+    )
+
+
+class TradingInsightBrief(BaseModel):
+    """Output of the Reddit researcher — selects the pain point to write about."""
+
+    week_of: date = Field(description="Monday of the week covered by this brief")
+    chosen_pain_point: RedditPainPoint = Field(
+        description="The single pain point to write about this week"
+    )
+    candidate_pain_points: list[RedditPainPoint] = Field(
+        default_factory=list,
+        description="Other pain points that ranked lower this week",
+    )
+    recommended_angle: str = Field(
+        description="How the writer should frame the piece (2-3 sentences)"
+    )
 
 
 class ResearchResult(BaseModel):
@@ -77,6 +119,7 @@ class PipelineResult(BaseModel):
 
     topic: str
     timestamp: datetime = Field(default_factory=datetime.now)
+    reddit_brief: TradingInsightBrief | None = None
     research: ResearchResult | None = None
     draft: DraftContent | None = None
     edited: EditedContent | None = None

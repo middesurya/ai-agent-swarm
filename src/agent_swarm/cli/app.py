@@ -17,6 +17,7 @@ from rich.table import Table
 from agent_swarm.config import SwarmConfig
 from agent_swarm.orchestrator import ContentPipeline
 from agent_swarm.output import OutputManager
+from agent_swarm.pipelines import TradingInsightsPipeline
 
 app = typer.Typer(
     name="agent-swarm",
@@ -118,6 +119,87 @@ def generate(
 
     if verbose and result.seo:
         console.print(Panel(result.seo.body, title=result.seo.title, subtitle=result.seo.slug))
+
+
+@app.command(name="trading-insight")
+def trading_insight(
+    content_type: Annotated[
+        str, typer.Option("--content-type", "-t", help="Content type to generate")
+    ] = "all",
+    max_budget: Annotated[
+        Optional[float], typer.Option("--max-budget", "-b", help="Max budget in USD")
+    ] = None,
+    output_dir: Annotated[
+        Optional[str], typer.Option("--output-dir", "-o", help="Output directory")
+    ] = None,
+    web_dir: Annotated[
+        Optional[str],
+        typer.Option("--web-dir", help="Next.js content directory for JSON artifacts"),
+    ] = None,
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", help="Print config without hitting Reddit or the API"),
+    ] = False,
+) -> None:
+    """Scrape Reddit, pick a pain point, and run the trading-insights pipeline."""
+    config = SwarmConfig()
+    config.domain = "trading"
+
+    if max_budget:
+        config.max_budget_usd = max_budget
+    if output_dir:
+        config.output_dir = Path(output_dir)
+    if web_dir:
+        config.web_content_dir = Path(web_dir)
+
+    if dry_run:
+        console.print(Panel.fit(
+            f"[bold]Domain:[/] {config.domain}\n"
+            f"[bold]Subreddits:[/] {', '.join('r/' + s for s in config.subreddits)}\n"
+            f"[bold]Time window:[/] {config.reddit_time_window}\n"
+            f"[bold]Post limit/sub:[/] {config.reddit_post_limit}\n"
+            f"[bold]Model:[/] {config.model} (editor: {config.editor_model})\n"
+            f"[bold]Max budget:[/] ${config.max_budget_usd:.2f}\n"
+            f"[bold]Output dir:[/] {config.output_dir}\n"
+            f"[bold]Web content dir:[/] {config.web_content_dir}\n"
+            f"[bold]Pipeline:[/] Reddit -> Pain point -> Research -> Write -> "
+            f"Edit -> SEO -> Social + Newsletter",
+            title="Trading Insight — Dry Run",
+        ))
+        return
+
+    console.print("\n[bold green]Running weekly AI Trading Insight...[/]\n")
+
+    with Progress(
+        SpinnerColumn(),
+        TextColumn("[progress.description]{task.description}"),
+        console=console,
+    ) as progress:
+        task_id = progress.add_task("Starting pipeline...", total=None)
+        callback = _make_progress_callback(progress, task_id)
+
+        pipeline = TradingInsightsPipeline(config=config, on_progress=callback)
+        result = asyncio.run(pipeline.run(content_type=content_type))
+
+    output_mgr = OutputManager(config.output_dir)
+    run_dir = output_mgr.save_run(result)
+    artifact = output_mgr.save_web_artifact(result, config.web_content_dir)
+
+    table = Table(title="Trading Insight Pipeline Results")
+    table.add_column("Stage", style="cyan")
+    table.add_column("Status", style="green")
+    table.add_column("Cost", justify="right")
+    table.add_column("Duration", justify="right")
+
+    for sr in result.stage_results:
+        status = "[green]OK[/]" if sr.success else f"[red]FAIL: {sr.error}[/]"
+        table.add_row(sr.stage_name, status, f"${sr.cost_usd:.4f}", f"{sr.duration_ms}ms")
+
+    console.print(table)
+    console.print(f"\n[bold]Pain point:[/] {result.topic}")
+    console.print(f"[bold]Total cost:[/] ${result.total_cost_usd:.4f}")
+    console.print(f"[bold]Total time:[/] {result.total_duration_ms / 1000:.1f}s")
+    console.print(f"[bold]Run saved:[/] {run_dir}")
+    console.print(f"[bold]Web artifact:[/] {artifact}\n")
 
 
 @app.command(name="list")

@@ -1,0 +1,49 @@
+{
+  "topic": "Look-ahead bias in ML backtests",
+  "timestamp": "2026-04-15T13:00:00",
+  "reddit_brief": {
+    "week_of": "2026-04-13",
+    "chosen_pain_point": {
+      "theme": "Look-ahead bias in ML backtests",
+      "summary": "Retail quants keep publishing ML strategies with suspicious Sharpe ratios that collapse the moment they paper-trade. The most common cause is temporal leakage: features or labels that were not actually knowable at decision time.",
+      "severity": 9,
+      "frequency": 8,
+      "evidence_posts": [
+        {
+          "id": "seed1",
+          "subreddit": "algotrading",
+          "title": "Backtest says 300% annualized, paper trading lost money in 2 weeks",
+          "url": "https://www.reddit.com/r/algotrading/",
+          "permalink": "https://www.reddit.com/r/algotrading/",
+          "score": 412,
+          "num_comments": 87,
+          "selftext": "Placeholder seed post — will be replaced by the first live run.",
+          "created_utc": 1734000000.0
+        }
+      ]
+    },
+    "candidate_pain_points": [],
+    "recommended_angle": "Show a worked Python example of a 'great' backtest that silently leaks future information, then fix it with walk-forward validation and purged K-fold."
+  },
+  "seo": {
+    "title": "Why Your ML Backtest Lies: Look-Ahead Bias in Python",
+    "meta_description": "Your backtest Sharpe is not a bug — it's leakage. A walkthrough of the most common look-ahead bias traps in retail quant ML and how to fix them.",
+    "body": "## The backtest that lies\n\nIf your machine-learning strategy posts a 3x Sharpe in backtest and falls apart the moment it paper-trades, the problem is almost never your model. It's your data. Specifically: you trained on information that was not actually available at decision time. This is look-ahead bias, and it is the single most common reason retail quant strategies vaporize in production.\n\nThis piece is the first issue of AI Trading Insights — a weekly dispatch that takes the most-discussed pain point in the quant Reddit communities and treats it with the statistical seriousness it deserves. No hype. No recommendations. Just mechanics.\n\n## Why it keeps happening\n\nLook-ahead bias is subtle because Python makes it easy. A single `.rolling(...).mean()` on an unshifted dataframe includes today's close when predicting today's close. A `train_test_split` without a time-aware splitter scatters future samples into the training set. A feature built from z-scores normalized across the entire sample uses a mean and standard deviation that a real trader would not have had at time `t`.\n\nThe result is a model that has, in a very literal sense, seen tomorrow's newspaper. Of course it performs.\n\n## Three traps worth flagging explicitly\n\n1. **Target leakage in rolling features.** Always `.shift(1)` any feature that touches the current bar. If you cannot explain, bar-by-bar, where every number in your feature matrix came from, assume leakage.\n2. **Random K-fold on time series.** `sklearn.model_selection.KFold` treats your samples as exchangeable. They are not. Use `TimeSeriesSplit` at minimum, purged K-fold with an embargo window if your labels overlap in time (López de Prado, *Advances in Financial Machine Learning*, chapter 7).\n3. **Survivorship bias in the universe itself.** Yahoo Finance quietly drops delisted tickers. Your \"backtest on the S&P 500\" is really a backtest on today's S&P 500 — companies that survived. Subscribe to a point-in-time index membership source, or at least back-fill delistings manually.\n\n## The fix: walk-forward as default\n\nThe simplest robust setup for retail quants is walk-forward validation. You train on an expanding (or rolling) historical window, predict the next out-of-sample block, advance, and repeat. Critically, the model never sees data from after the prediction date.\n\n```python\nfrom sklearn.model_selection import TimeSeriesSplit\n\ntscv = TimeSeriesSplit(n_splits=5, gap=5)  # 5-bar embargo\nfor train_idx, test_idx in tscv.split(X):\n    model.fit(X.iloc[train_idx], y.iloc[train_idx])\n    preds = model.predict(X.iloc[test_idx])\n```\n\nThat 5-bar `gap` is the embargo — it prevents label leakage when your prediction horizon overlaps adjacent folds.\n\n## Try this\n\n- Take your current backtest. Shift every feature by one bar. If Sharpe drops by more than 30%, you have leakage you have not accounted for.\n- Replace your random split with `TimeSeriesSplit(gap=H)` where `H` is your label horizon in bars.\n- Source your universe from a point-in-time membership file, not from \"tickers that exist today\".\n\n## Further reading\n\n- Marcos López de Prado, *Advances in Financial Machine Learning*, ch. 7 (purged K-fold, combinatorial purged CV).\n- Bailey & López de Prado, \"The Deflated Sharpe Ratio\" (SSRN 2460551) — how many backtest trials were run before this Sharpe appeared?\n- Harvey, Liu & Zhu, \"… and the Cross-Section of Expected Returns\" (SSRN 2249314) — multiple-testing corrections for trading research.",
+    "keywords": [
+      "look-ahead bias",
+      "backtesting python",
+      "walk-forward validation",
+      "purged k-fold",
+      "survivorship bias",
+      "time series cross-validation",
+      "algorithmic trading pitfalls",
+      "quantitative finance"
+    ],
+    "slug": "look-ahead-bias-in-your-backtest"
+  },
+  "social": null,
+  "newsletter": null,
+  "stage_results": [],
+  "total_cost_usd": 0.0,
+  "total_duration_ms": 0
+}

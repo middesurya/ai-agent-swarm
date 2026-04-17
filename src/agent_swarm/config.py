@@ -36,6 +36,10 @@ class SwarmConfig(BaseSettings):
 
     # Pipeline settings
     output_dir: Path = Field(default=Path("./output"), description="Output directory")
+    web_content_dir: Path = Field(
+        default=Path("./web/content/insights"),
+        description="Where the Next.js site reads insight JSON from",
+    )
     max_turns: int = Field(default=30, description="Max agentic turns per stage")
     max_budget_usd: float = Field(default=2.0, description="Max budget for entire pipeline run")
 
@@ -43,6 +47,37 @@ class SwarmConfig(BaseSettings):
     permission_mode: Literal["default", "acceptEdits", "plan", "bypassPermissions"] = Field(
         default="bypassPermissions",
         description="Permission mode for agent tool usage",
+    )
+
+    # Domain tuning — switches system prompts between general content and trading insights.
+    domain: Literal["general", "trading"] = Field(
+        default="trading",
+        description="Content domain; trading switches prompts to an algo-trading audience",
+    )
+
+    # Reddit settings for the trading-insight pipeline
+    reddit_user_agent: str = Field(
+        default="ai-trading-insights/0.1 (+https://github.com/middesurya/ai-agent-swarm)",
+        description="User-Agent header sent when hitting Reddit's public JSON API",
+    )
+    subreddits: list[str] = Field(
+        default_factory=lambda: [
+            "algotrading",
+            "quant",
+            "cryptocurrency",
+            "daytrading",
+        ],
+        description="Subreddits to mine for pain points",
+    )
+    reddit_time_window: Literal["day", "week", "month", "year", "all"] = Field(
+        default="week",
+        description="Reddit top listing time window",
+    )
+    reddit_post_limit: int = Field(
+        default=25,
+        ge=5,
+        le=100,
+        description="Posts per subreddit to fetch",
     )
 
     def get_agent_model(self, agent_name: str) -> str:

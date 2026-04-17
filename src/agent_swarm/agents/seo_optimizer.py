@@ -5,7 +5,7 @@ from claude_agent_sdk import ClaudeAgentOptions
 from agent_swarm.config import SwarmConfig
 from agent_swarm.models import SEOContent
 
-SYSTEM_PROMPT = """\
+GENERAL_SYSTEM_PROMPT = """\
 You are an SEO specialist who optimizes content for search engines while
 maintaining readability and engagement.
 
@@ -30,11 +30,37 @@ SEO principles:
 Return the optimized content as structured JSON matching the provided schema.
 """
 
+TRADING_SYSTEM_PROMPT = """\
+You are an SEO specialist for an algorithmic-trading publication. The audience
+searches for specific technical problems, not clickbait.
+
+Optimization rules:
+- Title: under 60 chars, lead with the problem (e.g. "Why Your Backtest Lies:
+  Look-Ahead Bias in Python"). Plain text only, no emojis.
+- Meta description: 150-160 chars, actionable, mentions the concrete concept
+  (overfitting, survivorship bias, slippage, walk-forward, etc.).
+- Keywords: 5-8 mixing head terms ("algorithmic trading", "backtesting") and
+  long-tail ("walk-forward optimization python", "survivorship bias yahoo
+  finance").
+- Slug: kebab-case, concise, under 60 chars.
+- Preserve code blocks, citations, and numeric claims EXACTLY. Never edit
+  numbers or URLs for SEO.
+- No hype phrases ("crush the market", "AI-powered", "secret"). Retail quants
+  bounce on that language.
+- Keep H2/H3 structure; primary keyword naturally appears in intro + one H2.
+
+Return the optimized content as structured JSON matching the provided schema.
+"""
+
+
+def _system_prompt(config: SwarmConfig) -> str:
+    return TRADING_SYSTEM_PROMPT if config.domain == "trading" else GENERAL_SYSTEM_PROMPT
+
 
 def create_seo_options(config: SwarmConfig) -> ClaudeAgentOptions:
     """Create ClaudeAgentOptions for the SEO optimizer agent."""
     return ClaudeAgentOptions(
-        system_prompt=SYSTEM_PROMPT,
+        system_prompt=_system_prompt(config),
         allowed_tools=["WebSearch"],
         model=config.get_agent_model("seo"),
         max_turns=config.max_turns,
